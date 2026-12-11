@@ -29,9 +29,15 @@
 -- * whole-transfer inventory completeness, no pending proposals, current role/
 --   recipient confirmation, archive freeze and independent owner-version fork;
 -- * project dual-owner add/either-owner remove and succession/default suspension;
--- * source-owner destination-role routing, known-revocation/ambiguous-route
---   pauses, conflict detection even for co-authors/trust, catch-up not replay,
---   lineage closure and deduplication including alternate routes and round trips;
+-- * 1-hop source-owner destination-role routing from the edited timeline only
+--   (no cross-owner auto-relay), conflict detection even for co-authors/trust,
+--   catch-up not replay, and lineage deduplication across repeated transfers;
+-- * December 11 refinements still needing schema/RPC support: `birth`-endpoint
+--   visibility (`Only me` default, progressive-disclosure prompt on share),
+--   owner-scoped `Person <-> Person` relationship links (driving `@timeline/shared`
+--   prompt catalogs rather than DB prompt tables), recipient-Owner-only entrusted
+--   private badge + off-by-default export toggle, and silent unattached-private
+--   survival when an associated event is deleted;
 -- * acyclic multi-parent graph (no product depth cap), atomic version checks;
 --   UI shows immediate children, Back follows the actual navigation path, and
 --   other parents/counts are restricted to authorized contexts;
@@ -190,10 +196,9 @@ CREATE TABLE timeline_draft.timeline (
     REFERENCES timeline_draft.owner_item(id, kind)
 );
 -- Exactly one Person subject; the creation/transfer RPC validates owner scope.
--- No subject/owner equality FK: an explicitly authorized creator-private Person
--- may remain creator-owned after transfer. RPC must validate that narrow read
--- exception or the ordinary owner-specific subject, without granting editing.
--- Frozen copies are snapshot records, never live timelines or settling archives.
+-- Transfer forks a recipient-owned Person representation for the timeline's
+-- subject (preserving shared provenance while keeping birthdate visibility
+-- separately protected). Frozen copies are snapshot records, never live timelines.
 
 CREATE TABLE timeline_draft.timeline_collaborator (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

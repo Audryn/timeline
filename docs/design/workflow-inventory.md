@@ -1,6 +1,6 @@
 # Timeline workflow inventory
 
-Derived November 20, 2026; updated November 25, 2026, from the
+Derived November 20, 2026; updated December 11, 2026, from the
 [proposed data model v3](Life%20Timeline%20App%20Draft%20Data%20Model%20%28MVP%29%20v3.md).
 This user-workflow inventory is separate from the GitHub issue backlog.
 These are planned flows, not a claim that they are implemented.
@@ -11,9 +11,9 @@ The data model remains the canonical source of product rules.
 
 | ID | Workflow |
 | --- | --- |
-| W01 | Start with Create Person then create its timeline, or Create timeline then select/create its Person/character subject. A Person may precede a timeline; a completed timeline requires a subject. |
+| W01 | Start with Create Person then create its timeline, or Create timeline then select/create its Person/character subject (with optional `Person <-> Person` relationship types/subtypes that drive guided Relationship event prompts from `@timeline/shared`). A Person may precede a timeline; a completed timeline requires a subject. |
 | W02 | Request and give consent to link a Person to a user account, without granting timeline access. |
-| W03 | Add or edit a subject's birthdate; show only authorized derived ages and birthday markers. |
+| W03 | Add or edit a subject's birthdate (defaulting visibility to Only me in solo entry); confirm visibility when first sharing the timeline or inline on an already-shared timeline, and show only authorized derived ages and birthday markers. |
 | W04 | Create a project and organize timelines within it. |
 | W05 | Add another owner's timeline to a project with both owners' agreement; either owner may subsequently remove it. |
 | W06 | Move a timeline between projects without changing its ownership or permissions. |
@@ -67,7 +67,7 @@ The data model remains the canonical source of product rules.
 | W34 | Request version/action/placement-specific privatization or deletion; eligible current editors with accepted authorship (creation or edits, including superseded edits) approve/decline. Refresh consent for material changes and recheck roles. |
 | W35 | Handle a consent decline or three-day nonresponse: resend or explicitly override as Owner, with audit and notification. |
 | W36 | Revoke timeline access and choose whether to grant an irrevocable frozen copy. |
-| W37 | Access/export retained creator-private additions after revocation without revealing the former associated event/timeline. **Orphaned-item presentation remains open.** |
+| W37 | Access/export retained creator-private additions in Unattached private items (after revocation or when an Owner deletes the associated shared event without warning about hidden items) without copying/revealing the former event's title, dates, or timeline; convert to a standalone private Memory, re-attach, or delete. **Detailed layout remains open.** |
 
 ## Deletion, recovery, and export
 
@@ -75,7 +75,7 @@ The data model remains the canonical source of product rules.
 | --- | --- |
 | W38 | Delete an organizing event: deduplicate nested entries, preserve sub-events with multiple containers by default, warn about other authorized containing-event contexts when selecting them, choose affected placements, and obtain required consent. Containment-link removal, placement removal, and deletion are separate actions. |
 | W39 | Recover deleted content from 30-day Trash or explicitly delete permanently with applicable consent. Restore placements separately with fresh access/structure checks. **Detailed recovery/purge mechanics remain open.** |
-| W40 | Export as Owner/Co-Author: include authorized non-private content and optionally one's own private items; exclude others' private content. |
+| W40 | Export as Owner/Co-Author: include authorized non-private content and optionally one's own private items; recipient Owners may also include entrusted transferred private items via a separate, off-by-default checkbox with a privacy reminder (preserving creator-private labels). Co-Authors never see or export Owner/entrusted private items. |
 | W41 | Browse a granted frozen snapshot without editing, export, or live updates. **Snapshot and sender-archive export behavior are distinct.** |
 
 ## Transfer and events in common
@@ -86,8 +86,8 @@ The data model remains the canonical source of product rules.
 | W43 | Recipient accepts the handover and confirms continuing collaborator roles and project placement; refresh confirmation if relevant state changes. |
 | W44 | Complete transfer atomically; preserve included containment links and leave sub-events independent where their containing events weren't transferred. |
 | W45 | Browse the sender's frozen archive; compare it with the live timeline only where current access permits. |
-| W46 | Send accepted event-in-common updates under the source owner's destination role; accept/decline proposals independently where applicable. |
-| W47 | Compare baseline/current/incoming versions; keep yours, accept theirs, or combine with current authority. Conflicts pause automation; restored access offers catch-up, not backlog replay. Suppress declined revisions and ambiguous routes. **Detailed merge UI/routing remains open.** |
+| W46 | Send 1-hop accepted event-in-common updates from the edited timeline only under the source owner's destination role (never auto-relayed a second hop across owners); accept/decline proposals independently where applicable. |
+| W47 | Compare baseline/current/incoming versions; keep yours, accept theirs, or combine with current authority. Conflicts pause automation; restored access offers catch-up, not backlog replay. Suppress declined or duplicate revisions. **Detailed merge UI remains open.** |
 
 ## Guest onboarding and account conversion
 

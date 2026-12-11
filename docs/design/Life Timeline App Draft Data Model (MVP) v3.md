@@ -1,6 +1,6 @@
 # Life Timeline App: Revised Draft Data Model (MVP)
 
-Draft v3, November 6, 2026; updated November 25, 2026
+Draft v3, November 6, 2026; updated December 11, 2026
 
 Companion: [timeline_schema_v3.sql](timeline_schema_v3.sql).
 Previous proposal: [Draft v2](Life%20Timeline%20App%20Draft%20Data%20Model%20%28MVP%29.md).
@@ -9,19 +9,18 @@ Tracked work: [GitHub Issues](https://github.com/Audryn/timeline/issues).
 
 ## Status and scope
 
-This document consolidates the agreed product direction. The companion SQL is
-a **structural design draft**, not a migration, runnable application backend,
-or completed authorization implementation. It deliberately grants no application
-access. The November 23 structural revision replaces the historical single-
-reviewer, timeline-local event, selective-transfer, and settling-review design.
-It models timeline roles, explicit placements, multiple containing events,
-owner-specific accepted versions, revisioned proposals, consent, private
-transfer/archive authorization, frozen copies, and recovery bookkeeping.
-Table shapes and foreign keys are not completed workflows or authorization.
-Transactional role/creator checks, acyclic graph writes, proposal/consent
-decisions, routing, transfer completion, snapshot freezing, and purge still need
-implemented functions and tests before any application access can be enabled.
-Do not paste it into an existing development or production database.
+This document is the canonical product specification for Timeline's target MVP
+data and permission model. The companion SQL is a **structural design draft**,
+not a migration, runnable application backend, or completed authorization
+implementation. It deliberately grants no application access. It models timeline
+roles, explicit placements, multiple containing events, owner-specific accepted
+versions, revisioned proposals, joint-edit consent, private transfer/archive
+authorization, frozen copies, and recovery bookkeeping. Table shapes and foreign
+keys are not completed workflows or authorization: transactional role/creator
+checks, acyclic graph writes, proposal/consent decisions, routing, transfer
+completion, snapshot freezing, and purge still need implemented functions and
+tests before any application access can be enabled. Do not paste it into an
+existing development or production database.
 
 The running app still uses project-owned data and project-scoped drafts.
 Implementing this direction will require an architectural decision replacing
@@ -71,6 +70,13 @@ The historical-subject, custom-type, and BCE-readiness ideas were discussed afte
 the initial issue list was created; no separate issues for those additions have
 yet been created.
 
+Because the 49 workflows and 63 structural tables describe the complete target
+collaboration and transfer architecture, implementation should ship in **staged
+delivery slices** atop the compatible core identity/revision schema (for example:
+single-owner timelines, dates, containment, notes, and guest trial first; live
+collaboration, proposals, and consent second; whole-timeline transfer, snapshots,
+and cross-owner update routing third) rather than one all-at-once rewrite.
+
 ### Account creation or trying it first
 
 Onboarding offers **Create account** or **Try it first**. Guest users can start
@@ -100,10 +106,14 @@ structural SQL do not implement guest mode.
   application identity. Email is optional; phone-only accounts are supported.
   Credentials and sessions never become transferable application data.
 - A Person is a subject described in a timeline, not automatically a user.
-  Linking a Person to an account requires that account's consent. Linking alone
-  grants no access, transfers no ownership, and changes no review authority.
-  The timeline owner can separately invite that account at a timeline role.
-  Being named in an event does not grant access to that event either.
+  An account maintains one accepted `Person` representation across its owned
+  timelines; timeline transfer forks an independent `Person` representation for
+  the recipient owner with shared provenance (without automatic cross-owner
+  person sync unless separately designed). Linking a Person to an account
+  requires that account's consent. Linking alone grants no access, transfers no
+  ownership, and changes no review authority. The timeline owner can separately
+  invite that account at a timeline role. Being named in an event does not grant
+  access to that event either.
 - Each project has exactly one owner; each timeline has exactly one owner.
   A project may contain timelines owned by different users. Co-authorship is
   not joint ownership. The proposed timeline has one Person/character subject;
@@ -299,8 +309,8 @@ For example, Mom can add a non-private memory to a shared Wedding while placing
 the memory only on her own timeline. Neither the containment link nor non-private
 status distributes that memory to the Wedding's other timeline placements.
 Containment does not grant visibility, transfer ownership, or automatically
-share private memories. Parent/entry visibility and derived counts must respect
-audience boundaries, including hidden titles and links.
+share private memories. Containing-event/sub-event visibility and derived counts
+must respect audience boundaries, including hidden titles and links.
 
 #### Removal, transfer, and historical relationships
 
@@ -316,6 +326,15 @@ Preserve sub-events with multiple containers by default when deleting an organiz
 If explicitly selected for deletion, warn about their other authorized containing-event
 contexts, including organizers outside the selection, without revealing hidden
 relationships. Selection does not bypass joint-edit consent.
+
+When an Owner or authorized Co-Author deletes a shared event, deletion proceeds
+**without** warning about or exposing unseen collaborator-owned `Only me` notes
+or sub-events, so their existence never leaks. Those private items survive for
+their creator in **Unattached private items**, using the same rule as access
+revocation: never copy or retain the removed event's title, dates, media, or
+metadata. Show a generic *"Associated event no longer available"* status with
+actions to convert a note into a standalone private Memory, re-attach to an
+accessible event, or delete.
 
 Distinguish removing a containment link, removing a timeline placement, and deleting
 the event itself. A preserved sub-event loses only the removed containing-event
@@ -375,22 +394,22 @@ owner's grant covers **all non-private content on that timeline**, including
 current and future accepted contributions from every author and approved updates.
 Authors do not separately approve new collaborators, restrict particular
 collaborators' access to shared items, or set per-author suggestion permissions.
-There are no per-recipient exclusions for non-private items under this rule.
-This replaces the earlier selective non-private sharing and author-audience model.
+There are no per-recipient exclusions for non-private items.
 
-Private items are **creator-only in ordinary MVP use**, for both viewing and
-editing. There is no general per-item private-sharing or private-editing grant
-feature. To collaborate on live content, the creator can make it non-private,
-subject to the joint-edit consent rules. Transfer/archive inclusion is the
-narrow exception described in section 4, not ordinary private-item sharing.
+Private items are **creator-only (`Only me`) in ordinary MVP use**, for both
+viewing and editing. There is no per-item live private-sharing or private-editing
+grant feature. To collaborate on live content, the creator can make it
+non-private, subject to the joint-edit consent rules. Transfer/archive inclusion
+is the narrow exception described in section 4, not ordinary private-item sharing.
 Role grants never reveal private content or grant editing of it.
 Item, attachment, Person, place, search, count, history, and notification queries
 must preserve these boundaries; authorization is not just a UI filter.
 
 Timeline ownership does not transfer creator-controlled privacy authority.
-A transfer recipient explicitly authorized to receive private material gets
-read access only: it remains private, is not visible to other collaborators, and
-cannot be edited or have its privacy controlled by that recipient. Frozen-copy
+When a creator explicitly includes private items in a timeline transfer, those
+**entrusted private items** remain read-only, carry a clear *"Marked private by
+[Creator]"* badge, and are visible **strictly to the recipient Timeline Owner**
+(never to Co-Authors, Contributors, or Reviewers on that timeline). Frozen-copy
 inclusion is a separate authorization for enduring read-only retention.
 Timeline ownership, a Contributor role, co-authorship, and account linking do
 not by themselves reveal another creator's private layers.
@@ -408,7 +427,6 @@ per recipient; private-item creator boundaries remain separately protected.
 timeline copy.** Creators retain their own private additions, and the Owner may
 explicitly grant a frozen snapshot as described below.
 It cannot erase previous downloads, independent copies, or archives.
-This supersedes v2's copy-on-disconnect rule for ordinary sharing.
 
 Collaborators cannot invite others merely by being Co-Authors, Contributors, or
 Reviewers. The timeline owner can add collaborators to all non-private timeline
@@ -548,8 +566,8 @@ Each request identifies the exact item version, action, and affected placements.
 Consent is not blanket permission for later edits. Material content changes
 require a refreshed request and renewed consent. Recheck eligibility before
 applying: removed collaborators/Reviewers no longer participate, and newly
-eligible editors get a chance to respond. Descendant deletion gathers consent
-per affected item, not one vague approval to delete everything.
+eligible editors get a chance to respond. Nested sub-event deletion gathers
+consent per affected item, not one vague approval to delete everything.
 
 Notify eligible editors and allow each to approve or decline. An explicit
 decline notifies the Owner. Without an override, all required approvals must
@@ -579,13 +597,16 @@ delete it. A removed collaborator cannot unilaterally retract jointly edited
 work or retain approval/veto rights. Disputes outside these app permissions are
 for participants to resolve outside the app.
 
-A creator retains access to their own private events and notes after revocation,
-and may export those retained private items. This does not retain the associated
-event or surrounding timeline content. Carol's private note remains accessible
-while Bob's event is no longer viewable. Parent links become inactive historical
-relationships and must not reveal inaccessible titles, dates, media, or later
-changes. Carol's own text remains her content even where it mentions the event.
-The view for these orphaned private items is still to be designed.
+A creator retains access to their own private events and notes after revocation
+(just as when an associated shared event is deleted), and may export those
+retained private items. This does not retain the associated event or surrounding
+timeline content. Carol's private note remains accessible in **Unattached
+private items** while Bob's event is no longer viewable. Associated-event and
+containment links become inactive historical relationships and must never copy
+or reveal inaccessible titles, dates, media, or later changes. Carol's own text
+remains her content even where it mentions the event, with options to convert a
+note into a standalone private Memory, re-attach to an accessible event, or
+delete. Detailed layout for unattached private items still needs design.
 
 Pending proposals remain in the Owner's queue after downgrade/removal; retention
 of submitted work does not restore the submitter's access. Exact submitter-facing
@@ -602,10 +623,20 @@ sender archives are specific exceptions, not rights acquired by making a small e
 ### Export, distribution trust, and legal scope
 
 The live-timeline export command is available only to Owners and Co-Authors,
-not Contributors or Reviewers. Export includes authorized non-private content
-and may include the exporter's own private items. Exclude private content
-belonging to other collaborators, even when the exporter has permission to view
-it. Export authority does not grant otherwise missing content access.
+not Contributors or Reviewers. In live collaboration, private means **Only me**,
+so Owners and Co-Authors never see or export another live collaborator's private
+items:
+
+- **Co-Authors** may export authorized non-private content and optionally their
+  own private items (never the Owner's private items or entrusted private items
+  from a prior transfer).
+- **Timeline Owners** may export authorized non-private content, optionally
+  their own private items, and—via a **separate, off-by-default checkbox with a
+  privacy reminder**—private items entrusted to them in a timeline transfer.
+  Keeping entrusted items off by default prevents accidental inclusion in shared
+  printouts while preserving a recipient's ability to keep a complete personal
+  archive; when included, retain their *"Marked private by [Creator]"* label.
+  Export authority never grants otherwise missing content access.
 
 Creators may export their retained private additions after losing timeline
 access. Explicitly granted former-collaborator snapshots are read-only in-app,
@@ -776,9 +807,11 @@ be selected on their behalf: it requires that creator's explicit authorization.
 No creator response means no authorization to include their material.
 Joint-edit nonresponse/decline overrides never substitute for this creator's
 private-inclusion authorization.
-Included transferred items remain private and creator-edited; the recipient
-gets read access only, not editing/privacy authority, and other collaborators
-gain no access. Future private items are not included automatically.
+Included transferred items remain private, creator-edited, and badged *"Marked
+private by [Creator]"*; the recipient Timeline Owner gets read access (plus the
+off-by-default personal-export option in section 2), not editing/privacy
+authority, and no other collaborators on the destination timeline gain access.
+Future private items are not included automatically.
 Private exclusions must not be used to leak content
 through notes, metadata, history, or media.
 
@@ -811,8 +844,7 @@ Other project participants gain no access merely through project membership.
 Automatically create a read-only archive for the sender at every transfer,
 including when they stay as a Contributor or Co-Author. Freeze it immediately:
 no pending reviews cross the transfer boundary, and no later live changes flow
-back. This supersedes settling-review archives, captured-review locks, and
-live/archive proposal propagation.
+back.
 
 Keep the archive in a separate Archives area, not mixed into the active timeline.
 It records authorized pre-transfer content, including the sender's own private
@@ -879,10 +911,19 @@ Reverse-direction updates follow the other owner's role on their destination,
 not the first direction's role. For example, a Reviewer can see a timeline's
 updates, but those updates do not overwrite their own version merely because
 they can see them: applying there follows the sender's role on that timeline.
-Explicit revocation must not be bypassed through retained provenance. Handling
-conflicting residual grants and alternate multi-party routes must pause ambiguous
-routing rather than bypass a known revocation. Detailed route evaluation still
-needs implementation design.
+Explicit revocation must not be bypassed through retained provenance.
+
+Cross-owner propagation follows a **1-hop rule (no cross-owner auto-relay)**:
+outgoing updates are sent **only from the timeline where an edit was directly
+made or approved** (by that timeline's Owner or its collaborators), directly to
+destination timelines where that Owner holds a role. Receiving an incoming
+cross-owner update never automatically re-forwards that change a second hop to
+further owners' timelines. For example, if Mom updates Kid's timeline (`Mom ->
+Kid`) while `Mom <-> Dad` has No access, Kid's timeline does not auto-relay Mom's
+update to Dad—preventing routing loops, blocking indirect revocation bypasses,
+and avoiding any notice that would leak Mom and Dad's permission state to Kid.
+Only a subsequent edit made or approved directly on Kid's timeline initiates an
+outgoing update from Kid under Kid's relationships.
 
 Example: Mom revises "We went to Disneyland!" on her version. Dad declines the
 proposal on his transferred timeline and keeps his accepted version; Kid1
@@ -898,11 +939,11 @@ trusted Contributors: preserve both versions and show the baseline, destination
 version, and incoming version. Offer keep yours, accept theirs, or combine,
 subject to the acting user's current authority.
 
-A declined revision stays declined. Retries, duplicate delivery, or an alternate
-route must not reapply or repeatedly repropose the same change; genuinely new
-revisions may be considered separately. On restored access, present a catch-up
-comparison from the last common baseline, not an automatic backlog replay.
-Never silently resurrect deleted content/placements or overwrite divergent work.
+A declined revision stays declined. Retries or duplicate delivery must not
+reapply or repeatedly repropose the same change; genuinely new revisions may be
+considered separately. On restored access, present a catch-up comparison from
+the last common baseline, not an automatic backlog replay. Never silently
+resurrect deleted content/placements or overwrite divergent work.
 
 ### Accepted outgoing updates and attribution
 
@@ -918,12 +959,11 @@ access to private material. Destinations may therefore have different accepted
 versions of the same event in common, and updates must preserve local changes.
 
 Remember common event identity, accepted revision lineage, and handover/common
-baselines without granting live access through those identifiers. Prevent loops,
-duplicate proposals, and replayed applications when an accepted update travels
-through several owners or returns to its origin. The conflict/catch-up rules above
-are settled; exact routing, baseline storage, merge UI, and multi-party/repeated-
-transfer algorithms still need implementation design. Do not silently merge or
-reconnect divergent versions.
+baselines without granting live access through those identifiers. Together with
+the 1-hop rule above, revision lineage prevents duplicate proposals and replayed
+applications across repeated transfers or round-trip edits. Detailed baseline
+storage, merge UI, and repeated-transfer edge cases still need implementation
+design. Do not silently merge or reconnect divergent versions.
 
 Archives always stay frozen. An event on a different timeline the sender still
 owns is an active record, not the sender's transfer archive. Updating that active
@@ -1059,8 +1099,21 @@ range when bounds are available; do not calculate a definitive age from an
 uncertain event's earliest placement anchor. Unplaced dates do not supply a
 calculable age. Do not invent a birthday for a partial or uncertain birthdate.
 
-Only derive markers or ages from birthdate information the viewer is authorized
-to see; hiding the birthdate must not leak it through age markers.
+A `Person`'s birthdate (`birth` endpoint) has its own visibility (**Only me** vs.
+**Timeline collaborators**) so a shared timeline's subject can stay visible
+while keeping their exact birthdate private. Default birthdate visibility to
+**Only me** during solo entry so new users face no premature sharing prompt.
+Collect or confirm birthdate visibility via progressive disclosure when exposure
+would first occur:
+
+1. **First sharing a timeline** whose subject has a birthdate (*"Show [Name]'s
+   birthdate and age markers to collaborators?"*).
+2. **Entering a birthdate (or Birth-template event) on an already-shared
+   timeline**, shown inline.
+
+The owner/creator may also change birthdate visibility later. Only derive
+birthday markers or event ages from birthdate information the viewer is
+authorized to see; hiding the birthdate must never leak it through age markers.
 February 29 anniversary handling, marker density at different zoom levels,
 pre-birth/post-death display, and labeling combined multi-person views remain
 presentation/behavior decisions before implementation.
@@ -1070,10 +1123,9 @@ presentation/behavior decisions before implementation.
 App-supplied default event types:
 **Moment, Memory, Residence, Job, Schooling, Trip, Relationship, Other.**
 
-Ask "What are you recording?" rather than requiring users to understand a
-technical type. Moment and Memory are interchangeable entry points matching
-users' mental models. They can share fields/capabilities, use different prompts,
-and switch without loss of content or date meaning.
+Moment and Memory are interchangeable entry points matching users' mental
+models. They can share fields/capabilities, use different prompts, and switch
+without loss of content or date meaning.
 
 Each event has exactly one type, determining its chronological display band.
 Types supply defaults, relevant fields, and prompts; they do not dictate
@@ -1095,6 +1147,32 @@ can have Work and Family topics. Do not label both concepts "Category."
 The SQL retains optional many-to-many topics; starter topic labels and final
 wording remain to be confirmed.
 
+### Person-to-person relationships and guided prompts
+
+When adding or editing a `Person` (including inline while creating an event),
+allow recording the nature of the relationship as a **`Person <-> Person` link**
+(`(subject_person, related_person, relationship_type, optional_subtype)`), never
+as a single flat field on `Person`. In a multi-timeline account, the same
+`Person` ("Grandma") may be a `parent` on Mom's timeline, a `grandparent` on
+Kid's timeline, and a `romantic_partner` on Grandpa's timeline. Keep the
+relationship optional so quick entry is not blocked, and allow multiple links
+between the same pair (such as *friend* and *colleague*). Examples include
+`romantic_partner`, `friend`, `parent`, `sibling`, and `child` (with subtypes
+such as `biological` or `adopted`).
+
+Relationship links follow the owner's accepted `Person` scope, fork
+independently on timeline transfer, and respect audience/privacy boundaries;
+they confer no timeline access, placement, or account linkage.
+
+Store the **suggested event prompts** keyed by relationship type/subtype (for
+example *"Our first date"* / *"Met the parents"* for a romantic partner, *"How
+we first bonded"* for a friend, or distinct prompts for biological vs. adopted
+children, parents, or siblings) in **version-controlled shared code config
+(`packages/shared`)**, not SQL tables. That keeps web and future native iOS
+aligned without database migrations when prompt copy evolves; choosing a
+suggestion simply pre-fills standard Event fields. The exact relationship
+taxonomy and prompt catalog remain part of template design.
+
 Places are structured, with country/region/city/address hierarchy. Hierarchy
 changes must reject cycles and preserve audience boundaries. Comparison queries
 are deferred: overlapping uncertainty alone does not establish simultaneous
@@ -1110,10 +1188,11 @@ in-memory database; that is not provider acceptance.
 ### Structural boundaries
 
 The revised draft separates **accepted content, timeline placement, organizing
-context, and frozen retention**. One owner's accepted event can be placed on
-multiple timelines; transfer can create another owner's independently accepted
-representation with shared provenance. Parent links are not placements, people
-links are not sharing grants, and provenance IDs grant no content access.
+context, and frozen retention**. One owner's accepted event or Person can be
+used across their timelines; transfer forks another owner's independently
+accepted representation with shared provenance. Containment links are not
+placements, people links are not sharing grants, and provenance IDs grant no
+content access.
 
 Private creator-owned items must survive loss of access to their contextual
 timeline. Their placement on another owner's timeline does not grant that owner
@@ -1135,7 +1214,7 @@ The structural table map is:
 | app_user, project, timeline, person_account_link | Sole ownership, Person subjects, and consent-based account linkage. |
 | timeline_collaborator, project_membership, project_future_grant, project_future_grant_authorization, project_transfer | Timeline role grants, mixed-owner project membership, separately authorized future defaults, and project succession. |
 | item_identity, owner_item, item_revision, revision_lineage, accepted_authorship | Common provenance, owner-specific accepted representations, creator identity, exact revisions, upstream lineage, and accepted authorship. |
-| person_revision, event_revision, note_revision, media_revision, date_endpoint | Typed revision facts, multiple notes, authored date precision/wording, and Gregorian-only calendar identity and bounds. |
+| person_revision, event_revision, note_revision, media_revision, date_endpoint | Typed revision facts, multiple notes, authored date precision/wording, Gregorian-only calendar identity and bounds; `birth`-endpoint visibility (`Only me` default) and `Person <-> Person` relationship links still need columns/tables before implementation. |
 | place, place_revision, topic, topic_revision, revision_person, revision_topic | Revision-specific places, tags, participants, and labels without implicit timeline placement. |
 | item_placement, placement_revision, event_edge, edge_revision, item_attachment, attachment_revision | Explicit timeline appearances, multiple containing events, note/media context, and removed/inactive relationship history. |
 | proposal, proposal_revision, proposal_decision, timeline_trust, owner_review_action | Shared review queues, same-request revisions, exact reviewed decisions, and Owner-authorized trust/promotion/backlog actions. |
@@ -1181,11 +1260,16 @@ The current application's migrations and storage are unchanged.
   or past author. Version-check the request, approvals, and any explicit Owner
   override; record the decision and notify affected editors. Timeout alone
   never applies a privacy change or deletion.
-- Enforce export restrictions server-side, including exclusion of others'
-  private content even if viewable. Retained private-item export must not fetch
-  inaccessible associated-event context; granted collaborator snapshots have no export.
-- RLS must protect accepted content, private layers, Person/place metadata,
-  proposal previews, before/after audit data, notifications, and archive assets.
+- Enforce export restrictions server-side: Co-Authors never see or export the
+  Owner's or entrusted private items; Timeline Owners include entrusted
+  transferred private items only when explicitly selected via the off-by-default
+  export option, preserving their creator-private label. Retained private-item
+  export must not fetch inaccessible associated-event context; granted
+  collaborator snapshots have no export.
+- RLS must protect accepted content, private layers (including `Person`
+  birthdate visibility and recipient-Owner-only entrusted private items),
+  Person/place metadata, proposal previews, before/after audit data,
+  notifications, and archive assets.
 - Private viewing/editing is creator-only in ordinary MVP use. Transfer read
   access and frozen-retention authorizations are explicit, separately scoped
   exceptions, never editing grants or authorization for future private items.
@@ -1198,9 +1282,10 @@ The current application's migrations and storage are unchanged.
 - Version pending proposal edits independently from accepted content. A review
   decision must match both the reviewed proposal revision and applicable target
   version. Keep one current queue entry, not one request per correction.
-- Route event-in-common changes as source-owner outgoing updates according to
-  destination roles/trust. Preserve original authorship, local accepted versions,
-  private boundaries, and source lineage; prevent cycles and duplicate application.
+- Route event-in-common changes as 1-hop source-owner outgoing updates from the
+  edited timeline only (no cross-owner auto-relay), governed by destination
+  roles/trust. Preserve original authorship, local accepted versions, private
+  boundaries, and source lineage; prevent duplicate application.
 - Use actor-scoped stable request IDs, payload fingerprints, and durable
   acknowledged results. Replays return the prior result; changed content cannot
   reuse a request identity. Stale versions preserve user work.
@@ -1248,85 +1333,48 @@ still needed. Timeline transfer itself remains proposed, not implemented.
 
 ## 10. Open details before implementation
 
-These are intentionally not silently filled in by the SQL:
+Normative rules are settled in sections 1-9 above. The items below remain open
+for UX specification, schema refinement, or transactional implementation:
 
-1. Type-specific forms/prompts, starter topics, sharing/transfer confirmation UX.
-2. Detailed project invitations, project-metadata visibility, future-grant
-   activation and bulk-action confirmation. Single ownership, mixed timeline
-   owners, mutual consent to add, either owner's right to remove, and project
-   succession are settled in section 2. Timeline access persists through moves.
-3. Private-item permission implementation: creator-originated visibility changes,
-   eligible joint-editor consent, three-day nonresponse prompts, and explicit
-   Owner overrides of nonresponse or declines are settled in section 2.
-   Accepted-history eligibility includes superseded edits; material changes
-   refresh consent, current roles are rechecked, and Owner/authorized Co-Author
-   shared-deletion initiation is settled. Specify the detailed version protocol.
-   All non-private content follows timeline grants, including future accepted
-   contributions; there is no separate per-author audience approval or exclusion.
-   Contributor-to-Co-Author promotion accepts eligible pending proposals;
-   downgrade/removal preserves them for Owner review, as settled in section 3.
-   Creator-private retention/export and optional irrevocable non-exportable
-   snapshots are settled; no automatic joint-authorship retention or withdrawal
-   entitlement follows from departure. Departure/consent screens need design.
-4. Shared review lifecycle: detailed handling of blocked promotion-time proposals
-   and private review context after access changes. Role-change effects,
-   editable pending proposals, and continued
-   approval for Contributors' edits after acceptance are settled. Define
-   confirmation, progress, and failure/retry UX for the optional
-   authorized project-wide acceptance of a trusted contributor's backlog.
-   Timeline-owner-managed trust and approval/decline by any authorized owner/co-author are settled;
-   neither bypasses private-item permissions.
-5. Export formats, sender-archive export behavior, and enforcement tests.
-   Owner/Co-Author live export, creator-retained private export, exclusion of
-   others' private content, and no export of granted collaborator snapshots are
-   settled. No extra export-redistribution consent layer; legal rights are out
-   of scope. Private items are creator-edited only; ordinary per-item private
-   sharing is excluded from MVP. Transfer recipients may explicitly receive
-   read access; archive inclusion separately authorizes frozen retention.
-6. Detailed transfer gating, concurrent edits/submissions, private-content
-   boundaries, and repeated/multi-party transfers. Recipient confirmation of
-   collaborator roles and resolution of all pending proposals before handover
-   are settled. Archives freeze immediately; no captured review queue carries over.
-7. Birth-date edits/account-link consent presentation and UI for the settled
-   creator-authorized transfer/private frozen-retention choices.
-8. Retained pending proposals when timeline access changes, and what the
-   former recipient can see after unsharing without regaining live access.
-   Creator access/export of their own private additions after unsharing is
-   settled; design the orphaned-item view without exposing former associated-event content.
-   No automatic timeline copy on unshare is assumed.
-9. Implement and verify the structural draft's timeline roles, shared queues,
-   and project bulk/future grants through validated payload contracts,
-   derived date calculation, versioned RPCs,
-   RLS/storage policies, archive freeze rules, and focused concurrency tests.
-10. Multi-timeline event identity/placement enforcement, permission-aware audience
-    expansion, and private note/media boundaries. Last-placement removal prompts
-    for deletion into Trash; detailed implementation remains. Same-owner live events and independent
-    cross-owner acceptance under source-owner destination roles are settled.
-    Same-owner mixed-role editing follows the owner's accepted event across
-    placements without granting access to other timelines. Common baselines,
-    conflict-paused automation, declined-revision suppression, and explicit
-    catch-up comparison are settled. Validate the baseline representation and design merge UI and
-    route/deduplication algorithms; ambiguous routes pause rather than bypass
-    revocation.
-11. Organizing-event/entry implementation: precise ordering/navigation controls,
-    transactional cycle prevention, and dates outside a containing event's span.
-    Multiple containers with no user-facing depth limit, path-based Back navigation,
-    and authorized alternative-container navigation are settled. Section 1
-    settles type bands, immediate-sub-event drill-down, explicit containment links versus
-    chronological overlap, tag filtering, suggested rather than inherited people,
-    independent placements, undated-memory display (containing-event title icon
-    for contained memories; separate undated group for uncontained memories), and placement-based
-    transfer. Permission enforcement still needs policies, transactional writes,
-    and tests.
-    Deletion selection, inactive history, 30-day Trash, explicit permanent
-    deletion, and separate content/placement restoration are settled. Detailed
-    recovery, purge, and permission-check workflows still need implementation
-    design. Organizing entries is MVP scope;
-    general-purpose event linking is not.
-12. Event-note forms/presentation, visibility-change confirmation, orphaned
-    private-item views, and revocation/snapshot-grant screens. A separate Add note
-    action with Only me/Timeline collaborators visibility is required; it does
-    not add an event type or replace deferred proposal-linked discussion/chat.
+1. **Event templates, relationships, and vocabulary:** Type-specific
+   fields/prompts, `Person <-> Person` relationship taxonomy/subtypes and table
+   shape, `@timeline/shared` relationship-prompt catalogs, starter topics, final
+   category/tag naming, and sharing/transfer confirmation copy.
+2. **Guest trial and import:** Local trial limits, guest-to-account review and
+   import screens, native iOS local-backup policy, and idempotent upload contracts.
+3. **Projects and invitations:** Invitation delivery/acceptance UX, project
+   metadata visibility, future-grant activation prompts, and mixed-role bulk
+   confirmation screens.
+4. **Consent and departure UX:** Version-check protocol details for joint-edit
+   consent requests, departure/resend/override screens, and revocation/snapshot-
+   grant confirmation screens.
+5. **Proposal queue edge cases:** UX for handling promotion-blocked proposals,
+   batch progress/retry UX for project-wide trusted backlog acceptance, and
+   what a former contributor can see of their retained pending proposals without
+   regaining timeline access.
+6. **Private items, birthdates, and unattached views:** `birth`-endpoint
+   visibility column/checks and progressive-disclosure share prompts; UI for
+   creator-authorized transfer/frozen-retention selections; layout for
+   **Unattached private items** (convert to standalone Memory, re-attach, or
+   delete); and note forms/presentation.
+7. **Export and archives:** Export file formats, sender-archive export behavior,
+   entrusted-private export reminder copy, and archive-vs.-live comparison UI.
+8. **Transfer concurrency and repeated handovers:** Short-lived transfer gate /
+   reconfirmation protocol when concurrent edits arrive, and repeated-transfer
+   edge cases.
+9. **Cross-owner reconciliation UI:** Three-way conflict/catch-up comparison and
+   merge UI, plus baseline/deduplication query validation.
+10. **Containment and Trash mechanics:** Dates outside a containing event's
+    span, sub-event ordering/navigation controls, concurrency-safe cycle
+    prevention, 30-day Trash expiry/restore UI, and the reviewed privileged
+    purge/reference-removal protocol.
+11. **Dates and birthday presentation:** Accepted text-entry syntax/languages,
+    early-year CE presentation, February 29 handling, birthday marker zoom
+    density, pre-birth/post-death display, and combined multi-person labels.
+12. **Backend implementation and verification:** Validated shared contracts,
+    derived civil-date helpers in TypeScript and PostgreSQL, transactional RPCs,
+    RLS and private storage policies, and concurrency/isolation tests across
+    staged delivery slices.
 
 ## Superseded v2 rules
 
@@ -1371,6 +1419,12 @@ These are intentionally not silently filled in by the SQL:
 - Creator-originated privacy changes and joint-edit privacy/deletion requests
   replace unresolved withdrawal rules: eligible current editors can object,
   with three-day nonresponse prompts and explicit recorded Owner overrides.
-- Export is Owner/Co-Author-only for live timelines, includes only the exporter's
-  own private items, and carries distribution trust without another consent
-  layer. Legal rights remain outside app permissions.
+- Export is Owner/Co-Author-only for live timelines and carries distribution
+  trust without another consent layer; legal rights remain outside app
+  permissions. December 11 removes the holdover ban on exporting viewable
+  transferred private items: entrusted private items stay strictly recipient-
+  Owner-only, badged *"Marked private by [Creator]"*, and exportable by that
+  Owner via a separate, off-by-default checkbox with a privacy reminder.
+- Multi-hop cross-owner update evaluation is replaced by a 1-hop rule: outgoing
+  updates originate only from the timeline where an edit was directly made or
+  approved, never auto-relayed a second hop across owners.
