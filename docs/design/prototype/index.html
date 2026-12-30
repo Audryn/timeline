@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Timeline · Phone preview</title>
+  <link rel="stylesheet" href="preview.css">
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="back" viewBox="0 0 24 24"><path d="m15 3-9 9 9 9"/></symbol>
+    <symbol id="home" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 11 12 2l11 9-1.6 2-1.4-1v9h-6v-6h-4v6H4v-9l-1.4 1z"/></symbol>
+    <symbol id="filter" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 4Q2 2 4 2h16q2 0 2 2v2l-7.5 8v5l-4 3q-1 .5-1-.8V14L2 6Z"/></symbol>
+    <symbol id="sort" viewBox="0 0 24 24"><path d="M1 2h16M1 9h12M1 16h8M19 9v13m-3-3 3 3 3-3"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path stroke-width="4" d="m16 16 5 5"/></symbol>
+    <symbol id="people" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path stroke="none" fill="var(--band)" d="M3 16q4-6 9 0 4-6 9 0a10 10 0 0 1-18 0"/><g fill="var(--band)" stroke="none"><circle cx="8" cy="10" r="3.3"/><circle cx="16" cy="10" r="3.3"/></g></symbol>
+    <symbol id="school" viewBox="0 0 24 24"><path fill="currentColor" d="M1 21V10h22v11z"/><path fill="currentColor" stroke="var(--band)" d="M5 22V7l7-5 7 5v15"/><path stroke="var(--band)" stroke-width="4" d="M12 22v-5"/><circle stroke="var(--band)" cx="12" cy="9" r="2.3"/></symbol>
+    <symbol id="work" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M8 7V3h8v4M2 12h20m-10 0v3"/></symbol>
+    <symbol id="trip" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="m1 14 9-6V3q2-6 4 0v5l9 6v3l-9-3v5l3 2v2l-5-1-5 1v-2l3-2v-5l-9 3z"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path fill="currentColor" d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></symbol>
+    <symbol id="memory" viewBox="0 0 24 24"><path d="M12 21 3 12C-3 3 7 0 12 7 17 0 27 3 21 12Z"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M21 15A10 10 0 0 1 9 3a9.5 9.5 0 1 0 12 12Z"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  </svg>
+  <header id="studio">
+    <strong>Timeline <small>Prototype</small></strong>
+    <div class="group">
+      <button id="portrait">Portrait</button>
+      <button id="landscape">Landscape</button>
+    </div>
+    <select aria-label="Phone size" id="size">
+      <option value="375,812">375 × 812</option>
+      <option value="393,852" selected>393 × 852</option>
+      <option value="430,932">430 × 932</option>
+    </select>
+    <button id="theme" aria-label="Dark mode"></button>
+    <div class="group">
+      <button id="out" aria-label="Zoom out">−</button>
+      <button id="reset" title="Reset timeline view">Reset</button>
+      <button id="in" aria-label="Zoom in">+</button>
+    </div>
+  </header>
+  <div id="stage">
+    <main id="phone" aria-label="Fictional timeline preview">
+      <div id="screen">
+        <div id="island" aria-hidden="true"></div>
+        <div id="workspace">
+          <button id="overview" aria-label="Timeline overview"></button>
+          <nav id="tools" aria-label="Timeline tools">
+            <button data-panel="filter"><svg><use href="#filter"/></svg>Filter</button>
+            <button data-panel="sort"><svg><use href="#sort"/></svg>Sort</button>
+            <button data-panel="search"><svg><use href="#search"/></svg>Search</button>
+          </nav>
+          <div id="chart">
+            <div id="viewport" tabindex="0" aria-label="Events by year and type">
+              <div id="canvas"></div>
+            </div>
+            <button id="axis" aria-label="Timeline scale and jump to year"><span id="ruler"></span></button>
+            <div id="labels"><div id="bands"></div></div>
+            <button id="age"></button>
+          </div>
+        </div>
+        <div id="overlay" hidden>
+          <section id="sheet" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+            <header>
+              <button id="previous" aria-label="Back"><svg><use href="#back"/></svg></button>
+              <h1 id="panelTitle"></h1>
+              <button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
+            </header>
+            <div id="contents"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+  <footer id="hint">Drag to explore · Tap a marker to preview · Select the year scale to jump or zoom</footer>
+  <script src="events.js"></script>
+  <script src="preview.js"></script>
+</body>
+</html>
